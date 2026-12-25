@@ -46,7 +46,7 @@ public final class NeteaseHook implements IXposedHookLoadPackage {
                 // getApplicationContext() can still return null on Android 16.
                 // The attached base Context itself is safe for explicit sends.
                 HookContextHolder.context = context;
-                XposedBridge.log("NeteaseAA: application context captured");
+                PanelLink.log("NeteaseAA: application context captured");
                 installHooks(lpparam.classLoader);
                 PanelLink.listen(context,false);
                 discover(context,lpparam.classLoader);
@@ -79,7 +79,7 @@ public final class NeteaseHook implements IXposedHookLoadPackage {
                 }
             });
         } catch (Throwable failure) {
-            XposedBridge.log("NeteaseAA: MediaSession hooks unavailable: " + failure);
+            PanelLink.log("NeteaseAA: MediaSession hooks unavailable: " + failure);
         }
     }
 
@@ -106,14 +106,14 @@ public final class NeteaseHook implements IXposedHookLoadPackage {
                 String[] result;
                 try { result=CloudDex.resolve(paths.toArray(new String[0])); }
                 catch(Exception ex) {
-                    XposedBridge.log("NeteaseAA: DEX parse failed "+ex);
+                    PanelLink.log("NeteaseAA: DEX parse failed "+ex);
                     result=new String[]{"",""};
                 }
                 boolean complete=installResolved(loader,result);
                 boolean persisted=cache.edit().putString("apk",key).putString("service",result[0])
                         .putString("lyrics",result[1]).commit();
                 if(complete && persisted) restartAfterScan(context);
-            } catch(Throwable error){XposedBridge.log("NeteaseAA: dex scan "+error);}
+            } catch(Throwable error){PanelLink.log("NeteaseAA: dex scan "+error);}
         },"CloudMusic-Dex");
         worker.start();
     }
@@ -133,7 +133,7 @@ public final class NeteaseHook implements IXposedHookLoadPackage {
                     });
             try {context.startActivity(intent,android.app.ActivityOptions.makeBasic()
                         .setShareIdentityEnabled(true).toBundle());}
-            catch(RuntimeException e){XposedBridge.log("NeteaseAA: reload deferred "+e);}
+            catch(RuntimeException e){PanelLink.log("NeteaseAA: reload deferred "+e);}
         });
     }
 
@@ -148,10 +148,10 @@ public final class NeteaseHook implements IXposedHookLoadPackage {
                 if(method.getReturnType()!=void.class) continue;
                 if(i==0) installMetadata(method); else installNativeLyrics(method);
                 hooked[i]=true;
-            }catch(Throwable error){XposedBridge.log("NeteaseAA: dex target "+error);}
+            }catch(Throwable error){PanelLink.log("NeteaseAA: dex target "+error);}
         }
         PanelLink.report(HookContextHolder.context,hooked[0]&&hooked[1]?"ready":"failed");
-        XposedBridge.log("NeteaseAA: dex metadata="+hooked[0]+" lyrics="+hooked[1]);
+        PanelLink.log("NeteaseAA: dex metadata="+hooked[0]+" lyrics="+hooked[1]);
         return hooked[0]&&hooked[1];
     }
     private static void installMetadata(Method method) {
@@ -160,7 +160,7 @@ public final class NeteaseHook implements IXposedHookLoadPackage {
                         NeteaseMetadata candidate = NeteaseMetadata.from(param.args[0]);
                         if (candidate == null) return;
                         fallbackMetadata = candidate;
-                        XposedBridge.log("NeteaseAA: MainProcessPlayService metadata id=" + candidate.id);
+                        PanelLink.log("Playback metadata changed");
                         publish();
                     }
                 });
@@ -237,7 +237,7 @@ public final class NeteaseHook implements IXposedHookLoadPackage {
                 default: return;
             }
         } catch (Throwable failure) {
-            XposedBridge.log("NeteaseAA: command failed: " + failure);
+            PanelLink.log("NeteaseAA: command failed: " + failure);
         }
     }
 
@@ -255,11 +255,16 @@ public final class NeteaseHook implements IXposedHookLoadPackage {
         } else context.sendBroadcast(intent);
     }
 
+    private static long nextReport;
     private static void publish() {
         Context context = HookContextHolder.context;
         if (context == null) {
-            XposedBridge.log("NeteaseAA: drop status; application context unavailable");
+            PanelLink.log("NeteaseAA: drop status; application context unavailable");
             return;
+        }
+        if(android.os.SystemClock.elapsedRealtime()>nextReport && hooked[0] && hooked[1]){
+            nextReport=android.os.SystemClock.elapsedRealtime()+30000;
+            PanelLink.report(context,"ready");
         }
         MediaMetadata metadata = lastMetadata;
         PlaybackState playback = lastPlaybackState;
@@ -296,8 +301,7 @@ public final class NeteaseHook implements IXposedHookLoadPackage {
             status.putExtra(Protocol.EXTRA_SPEED, playback.getPlaybackSpeed());
             status.putExtra(Protocol.EXTRA_UPDATE_TIME, playback.getLastPositionUpdateTime());
         }
-        XposedBridge.log("NeteaseAA: publishing status mediaId="
-                + status.getStringExtra(Protocol.EXTRA_MEDIA_ID));
+
         context.sendBroadcast(status);
         sendSnapshot(context, new Intent(status).setAction(Protocol.ACTION_GEARHEAD_SNAPSHOT)
                 .setPackage(Protocol.GEARHEAD_PACKAGE));
@@ -330,13 +334,13 @@ public final class NeteaseHook implements IXposedHookLoadPackage {
                     sendSnapshot((Context) param.thisObject, new Intent(original)
                             .setAction(Protocol.ACTION_GEARHEAD_SNAPSHOT)
                             .setPackage(Protocol.GEARHEAD_PACKAGE));
-                    XposedBridge.log("NeteaseAA: forwarded lyric event="
+                    PanelLink.log("NeteaseAA: forwarded lyric event="
                             + copy.getStringExtra("eventType"));
                 }
             });
-            XposedBridge.log("NeteaseAA: installed LyricProvider v4 relay");
+            PanelLink.log("NeteaseAA: installed LyricProvider v4 relay");
         } catch (Throwable failure) {
-            XposedBridge.log("NeteaseAA: lyric relay unavailable: " + failure);
+            PanelLink.log("NeteaseAA: lyric relay unavailable: " + failure);
         }
     }
 

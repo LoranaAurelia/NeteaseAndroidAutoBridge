@@ -40,9 +40,9 @@ final class GearheadUiProbe {
                     }
                 }
             });
-            XposedBridge.log("NeteaseAA: Gearhead window-root probe ready");
+            PanelLink.log("NeteaseAA: Gearhead window-root probe ready");
         } catch (Throwable failure) {
-            XposedBridge.log("NeteaseAA: window-root probe unavailable: " + failure);
+            PanelLink.log("NeteaseAA: window-root probe unavailable: " + failure);
         }
         XposedHelpers.findAndHookMethod(Activity.class, "onResume", new XC_MethodHook() {
             @Override protected void afterHookedMethod(MethodHookParam param) {
@@ -53,7 +53,7 @@ final class GearheadUiProbe {
                         ACTIVITIES.removeIf(reference -> reference.get() == null);
                     }
                 }
-                XposedBridge.log("NeteaseAA: Gearhead activity resumed "
+                PanelLink.log("NeteaseAA: Gearhead activity resumed "
                         + activity.getClass().getName());
             }
         });
@@ -68,30 +68,30 @@ final class GearheadUiProbe {
         } else {
             context.registerReceiver(receiver, filter);
         }
-        XposedBridge.log("NeteaseAA: Gearhead on-demand UI probe ready");
+        PanelLink.log("NeteaseAA: Gearhead on-demand UI probe ready");
     }
 
     private static void dump() {
         synchronized (ROOT_VIEWS) {
-            XposedBridge.log("NeteaseAA: UI probe window roots=" + ROOT_VIEWS.size());
+            PanelLink.log("NeteaseAA: UI probe window roots=" + ROOT_VIEWS.size());
             int dumped = 0;
             for (WeakReference<View> reference : ROOT_VIEWS) {
                 View root = reference.get();
                 if (root == null || !root.isAttachedToWindow()) continue;
-                XposedBridge.log("NeteaseAA: UI probe window root="
+                PanelLink.log("NeteaseAA: UI probe window root="
                         + GearheadHook.describe(root));
                 walk(root, 0, new int[] {0});
                 if (++dumped >= 8) break;
             }
         }
         synchronized (ACTIVITIES) {
-            XposedBridge.log("NeteaseAA: UI probe activities=" + ACTIVITIES.size());
+            PanelLink.log("NeteaseAA: UI probe activities=" + ACTIVITIES.size());
             for (WeakReference<Activity> reference : ACTIVITIES) {
                 Activity activity = reference.get();
                 if (activity == null || activity.isDestroyed()) continue;
                 View root = activity.getWindow() == null
                         ? null : activity.getWindow().getDecorView();
-                XposedBridge.log("NeteaseAA: UI probe activity="
+                PanelLink.log("NeteaseAA: UI probe activity="
                         + activity.getClass().getName() + " root="
                         + GearheadHook.describe(root));
                 if (root != null) walk(root, 0, new int[] {0});
@@ -103,7 +103,7 @@ final class GearheadUiProbe {
         if (depth > MAX_DEPTH || count[0] >= MAX_NODES) return;
         count[0]++;
         String description = GearheadHook.describe(view);
-        XposedBridge.log("NeteaseAA: UI probe depth=" + depth
+        PanelLink.log("NeteaseAA: UI probe depth=" + depth
                 + " visible=" + (view.getVisibility() == View.VISIBLE)
                 + " size=" + view.getWidth() + "x" + view.getHeight()
                 + " view=" + description);

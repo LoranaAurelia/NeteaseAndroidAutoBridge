@@ -64,7 +64,7 @@ final class ComposeCards {
                     }
                     boolean ours=app!=null && (Protocol.NETEASE_PACKAGE.equals(app.getPackageName())
                             || Protocol.BRIDGE_PACKAGE.equals(app.getPackageName()));
-                    if (observations++<20) XposedBridge.log("NeteaseAA: Compose page="+pos+
+                    if (observations++<20) PanelLink.log("NeteaseAA: Compose page="+pos+
                             " players="+list.size()+" cloud="+ours);
                     if (!ours || !composer.isInstance(p.args[1])) return;
                     // Host AndroidView overload. Default only the update callback.
@@ -73,11 +73,11 @@ final class ComposeCards {
                 } catch (Throwable error) {
                     if (!logged) {
                         logged=true;
-                        XposedBridge.log("NeteaseAA: page fallback "+error);
+                        PanelLink.log("NeteaseAA: page fallback "+error);
                     }
                 }
             }
         });
-        XposedBridge.log("NeteaseAA: Compose adapter ready "+Application.getProcessName());
+        PanelLink.log("NeteaseAA: Compose adapter ready "+Application.getProcessName());
     }
 }

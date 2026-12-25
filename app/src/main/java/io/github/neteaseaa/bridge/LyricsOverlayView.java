@@ -18,9 +18,24 @@ import de.robv.android.xposed.XposedBridge;
 final class LyricsOverlayView extends LinearLayout {
     private boolean lyrics;
     private final boolean preview;
+    static final int[] ACCENTS={0xffffdc74,0xffff929f,0xff78e3cf,0xff91caff,0xffcab1ff,0xfff5f6ff};
+    static final String[] FONTS={"sans-serif","sans-serif-medium","serif","monospace"};
+    private int accent=ACCENTS[0];
+    private Typeface face=Typeface.DEFAULT, bold=Typeface.DEFAULT_BOLD;
     private int appearance;
     void style(int value){
         appearance=value;
+        accent=ACCENTS[Math.min(ACCENTS.length-1,(value>>4)&7)];
+        face=Typeface.create(FONTS[(value>>7)&3],Typeface.NORMAL);
+        bold=Typeface.create(face,800,false);
+        heading.setTypeface(bold);
+        for(TextView v:new TextView[]{before,after,beforeTr,afterTr,elapsed,total})v.setTypeface(face);
+        for(TextView v:new TextView[]{before,after,beforeTr,afterTr})v.setTextColor(0xffaba9b9);
+        ((android.graphics.drawable.GradientDrawable)play.getBackground()).setColor(accent);
+        previous.setTextColor(accent);
+        next.setTextColor(accent);
+        progress.accent=accent;
+        progress.invalidate();
         int[] colors=(value&1)==0?new int[]{0xff493647,0xff27263b,0xff171922}
                 :new int[]{0xff1a3642,0xff112430,0xff07111b};
         setBackground(new android.graphics.drawable.GradientDrawable(
@@ -96,7 +111,7 @@ final class LyricsOverlayView extends LinearLayout {
             updateMode();
             if((appearance&8)==0) reveal(9);
             refresh();
-            if(!preview) XposedBridge.log("NeteaseAA: mode lyrics="+lyrics+" lines="+lines.size());
+            if(!preview) PanelLink.log("NeteaseAA: mode lyrics="+lyrics+" lines="+lines.size());
         });
         LinearLayout times=new LinearLayout(context);
         addView(times,new LayoutParams(-1,-2));
@@ -110,7 +125,7 @@ final class LyricsOverlayView extends LinearLayout {
             public void release(long pos){
                 if(controller!=null) {
                     controller.getTransportControls().seekTo(pos);
-                    XposedBridge.log("NeteaseAA: hold seek ms="+pos);
+                    PanelLink.log("NeteaseAA: hold seek ms="+pos);
                 }
             }
         });
@@ -216,7 +231,7 @@ final class LyricsOverlayView extends LinearLayout {
         int px=Math.max(dp(36),Math.min(MeasureSpec.getSize(width)*3/5,available-dp(compact?215:248)));
         cover.getLayoutParams().height=cover.getLayoutParams().width=px;
         boolean paired=lyrics && bilingual;
-        boolean tight=available<dp(390);
+        boolean tight=available<dp((appearance&2)!=0?425:390);
         boolean small=dense||MeasureSpec.getSize(width)<dp(320);
         int gap=dp((tight?6:small?11:16)+((appearance&4)!=0&&!tight?6:0));
         beforeTr.setPadding(0,0,0,0);
@@ -224,10 +239,10 @@ final class LyricsOverlayView extends LinearLayout {
         after.setPadding(0,gap,0,0);
         title.setMaxLines(compact?1:2);
         heading.setMaxLines(lyrics&&!tight?2:1);
-        title.setTypeface(paired && caption.getText().length()>0?Typeface.DEFAULT:Typeface.DEFAULT_BOLD);
-        caption.setTypeface(paired?Typeface.DEFAULT_BOLD:Typeface.DEFAULT);
-        title.setTextColor(paired?0xffe6dfe8:Color.WHITE);
-        caption.setTextColor(paired?Color.WHITE:0xffe2d8e2);
+        title.setTypeface(bold);
+        caption.setTypeface(paired?bold:face);
+        title.setTextColor(lyrics && (!paired || caption.length()==0)?accent:Color.WHITE);
+        caption.setTextColor(paired?accent:0xffe2d8e2);
         title.setTextSize(0,font(paired?(tight?14:small?16:18):(compact?17:22)));
         caption.setTextSize(0,font(paired?(tight?18:small?21:24):(compact?13:16)));
         caption.setMaxLines(lyrics&&!compact?2:1);
@@ -262,8 +277,8 @@ final class LyricsOverlayView extends LinearLayout {
                     "com.google.android.gearhead.notifications.SharedNotificationListenerManager$ListenerService");
             manager.addOnActiveSessionsChangedListener(sessions,listener,new Handler(Looper.getMainLooper()));
             bind(manager.getActiveSessions(listener));
-        } catch(RuntimeException error){XposedBridge.log("NeteaseAA: controller unavailable "+error);}
-        XposedBridge.log("NeteaseAA: mounted "+(lyrics?"lyrics":"cover"));
+        } catch(RuntimeException error){PanelLink.log("NeteaseAA: controller unavailable "+error);}
+        PanelLink.log("NeteaseAA: mounted "+(lyrics?"lyrics":"cover"));
     }
 
     @Override protected void onDetachedFromWindow(){
@@ -351,7 +366,7 @@ final class LyricsOverlayView extends LinearLayout {
         heart.invalidate();
         heart.setTextColor(liked?0xffff6174:Color.WHITE);
         heart.setContentDescription(liked?"取消红心":"红心");
-        for(Button b:new Button[]{play,previous,next,heart}) b.setAlpha(b.isEnabled()?1f:.36f);
+        for(Button b:new Button[]{play,previous,next,heart}) b.setAlpha(preview||b.isEnabled()?1f:.36f);
         String song=m==null?null:m.getString(MediaMetadata.METADATA_KEY_TITLE);
         String singer=m==null?null:m.getString(MediaMetadata.METADATA_KEY_ARTIST);
         if(TextUtils.isEmpty(song)) song=snapshot.title;

@@ -34,7 +34,7 @@ final class GearheadHook {
                     android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
                     String encoded="";
                     try { encoded=String.join("|",AutoDex.resolve(path)); }
-                    catch(Throwable e){XposedBridge.log("NeteaseAA: AA scan "+e);}
+                    catch(Throwable e){PanelLink.log("NeteaseAA: AA scan "+e);}
                     cache.edit().putString("apk",key).putString("map",encoded).commit();
                     String result=encoded;
                     new android.os.Handler(android.os.Looper.getMainLooper()).post(()->activate(context,loader,result));
@@ -52,7 +52,7 @@ final class GearheadHook {
             PanelLink.report(context,"ready");
         } catch(Throwable e){
             PanelLink.report(context,"failed");
-            XposedBridge.log("NeteaseAA: disabled "+e);
+            PanelLink.log("NeteaseAA: disabled "+e);
         }
     }
     static void style(int style){

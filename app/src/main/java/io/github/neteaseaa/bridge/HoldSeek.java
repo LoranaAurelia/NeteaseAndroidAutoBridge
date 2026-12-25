@@ -12,6 +12,7 @@ final class HoldSeek extends View {
     private final float density;
     private final int slop;
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+    int accent=0xffffdc74;
     private long duration,position,target;
     private float down,downY,scale;
     private boolean pending,armed,moved;
@@ -96,7 +97,7 @@ final class HoldSeek extends View {
         float end=left+(right-left)*Math.max(0,Math.min(1,ratio));
         paint.setColor(0x49ffffff);
         c.drawRoundRect(left-r,mid-r,right+r,mid+r,r,r,paint);
-        paint.setColor(0xffffdc74);
+        paint.setColor(accent);
         c.drawRoundRect(left-r,mid-r,end+r,mid+r,r,r,paint);
         c.drawCircle(end,mid,r+scale*3*density,paint);
     }

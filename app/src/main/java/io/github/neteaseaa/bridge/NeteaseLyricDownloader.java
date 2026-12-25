@@ -63,7 +63,7 @@ final class NeteaseLyricDownloader {
                     emit(context, id, payload);
                 }
             } catch (Throwable e) {
-                XposedBridge.log("NeteaseAA: lyric fallback " + e.getClass().getSimpleName());
+                PanelLink.log("NeteaseAA: lyric fallback " + e.getClass().getSimpleName());
                 synchronized (NeteaseLyricDownloader.class) {
                     if (id.equals(current) && CACHE.get(id) == null) emit(context,id,new Payload("","",""));
                 }
