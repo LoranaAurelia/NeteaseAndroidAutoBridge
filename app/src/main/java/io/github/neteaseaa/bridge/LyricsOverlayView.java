@@ -17,6 +17,18 @@ import de.robv.android.xposed.XposedBridge;
 /** One AndroidView per Compose page. The horizontal gesture remains with AA. */
 final class LyricsOverlayView extends LinearLayout {
     private boolean lyrics;
+    private final boolean preview;
+    private int appearance;
+    void style(int value){
+        appearance=value;
+        int[] colors=(value&1)==0?new int[]{0xff493647,0xff27263b,0xff171922}
+                :new int[]{0xff1a3642,0xff112430,0xff07111b};
+        setBackground(new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,colors));
+        requestLayout();
+    }
+    private int font(float size){return dp(size*((appearance&2)==0?1f:1.12f));}
+
     private static boolean preferLyrics;
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static int attached;
@@ -41,9 +53,11 @@ final class LyricsOverlayView extends LinearLayout {
     };
     private final MediaSessionManager.OnActiveSessionsChangedListener sessions=this::bind;
 
-    LyricsOverlayView(Context context) {
+    LyricsOverlayView(Context context) {this(context,false);}
+    LyricsOverlayView(Context context,boolean preview) {
         super(context);
-        lyrics=preferLyrics;
+        this.preview=preview;
+        lyrics=preview||preferLyrics;
         manager=context.getSystemService(MediaSessionManager.class);
         setOrientation(VERTICAL);
         setPadding(dp(12),dp(8),dp(12),dp(4));
@@ -77,12 +91,12 @@ final class LyricsOverlayView extends LinearLayout {
         afterTr=label(body,17,0xffd8cfdc,2);
         body.setOnClickListener(v -> {
             lyrics=!lyrics;
-            preferLyrics=lyrics;
+            if(!preview)preferLyrics=lyrics;
             displayed=Integer.MIN_VALUE;
             updateMode();
-            reveal(9);
+            if((appearance&8)==0) reveal(9);
             refresh();
-            XposedBridge.log("NeteaseAA: mode lyrics="+lyrics+" lines="+lines.size());
+            if(!preview) XposedBridge.log("NeteaseAA: mode lyrics="+lyrics+" lines="+lines.size());
         });
         LinearLayout times=new LinearLayout(context);
         addView(times,new LayoutParams(-1,-2));
@@ -204,7 +218,7 @@ final class LyricsOverlayView extends LinearLayout {
         boolean paired=lyrics && bilingual;
         boolean tight=available<dp(390);
         boolean small=dense||MeasureSpec.getSize(width)<dp(320);
-        int gap=dp(tight?6:small?11:16);
+        int gap=dp((tight?6:small?11:16)+((appearance&4)!=0&&!tight?6:0));
         beforeTr.setPadding(0,0,0,0);
         title.setPadding(0,lyrics?gap:0,0,0);
         after.setPadding(0,gap,0,0);
@@ -214,12 +228,12 @@ final class LyricsOverlayView extends LinearLayout {
         caption.setTypeface(paired?Typeface.DEFAULT_BOLD:Typeface.DEFAULT);
         title.setTextColor(paired?0xffe6dfe8:Color.WHITE);
         caption.setTextColor(paired?Color.WHITE:0xffe2d8e2);
-        title.setTextSize(0,dp(paired?(tight?14:small?16:18):(compact?17:22)));
-        caption.setTextSize(0,dp(paired?(tight?18:small?21:24):(compact?13:16)));
+        title.setTextSize(0,font(paired?(tight?14:small?16:18):(compact?17:22)));
+        caption.setTextSize(0,font(paired?(tight?18:small?21:24):(compact?13:16)));
         caption.setMaxLines(lyrics&&!compact?2:1);
         for(TextView v:new TextView[]{before,after,beforeTr,afterTr}){
             boolean tr=v==beforeTr||v==afterTr;
-            v.setTextSize(0,dp((tr||!paired)?(tight?14:small?16:18):(tight?12:small?13:15)));
+            v.setTextSize(0,font((tr||!paired)?(tight?14:small?16:18):(tight?12:small?13:15)));
             v.setMaxLines(tight?1:2);
         }
         super.onMeasure(width,height);
@@ -227,6 +241,17 @@ final class LyricsOverlayView extends LinearLayout {
 
     @Override protected void onAttachedToWindow(){
         super.onAttachedToWindow();
+        if(preview){
+            snapshot.title="Silver Lines";
+            snapshot.artist="North Pier";
+            snapshot.duration=228000;
+            snapshot.position=84000;
+            snapshot.lyric="[00:10]The river holds the light\n[01:22]A quiet sky unfolds\n[01:30]We follow silver lines";
+            snapshot.translationLyric="[00:10]河面留住了光\n[01:22]暮色正缓缓铺开\n[01:30]我们沿着银色的线前行";
+            updateMode();
+            setSnapshot(snapshot);
+            return;
+        }
         main.removeCallbacks(reset);
         attached++;
         lyrics=preferLyrics;
@@ -242,6 +267,7 @@ final class LyricsOverlayView extends LinearLayout {
     }
 
     @Override protected void onDetachedFromWindow(){
+        if(preview){super.onDetachedFromWindow();return;}
         GearheadHook.detach(this);
         if(--attached==0) main.postDelayed(reset,30000);
         removeCallbacks(clock);
@@ -342,7 +368,7 @@ final class LyricsOverlayView extends LinearLayout {
                 art=null;
             }
             if(art!=null) cover.setImageBitmap(art);
-            else cover.setImageResource(android.R.drawable.ic_media_play);
+            else cover.setImageResource(preview?R.drawable.ic_netease:android.R.drawable.ic_media_play);
             title.setText(song);
             caption.setText(singer);
         }else if(lines.isEmpty()){
@@ -398,7 +424,7 @@ final class LyricsOverlayView extends LinearLayout {
         if(lyrics && !lines.isEmpty()){
             int i=LyricParser.currentIndex(lines,pos);
             if(i!=displayed){
-                if(displayed!=Integer.MIN_VALUE && Math.abs(i-displayed)==1) slideRows(i>displayed?1:-1);
+                if((appearance&8)==0 && displayed!=Integer.MIN_VALUE && Math.abs(i-displayed)==1) slideRows(i>displayed?1:-1);
                 displayed=i;
                 beforeTr.setText(i>0?lines.get(i-1).translation:"");
                 afterTr.setText(i+1<lines.size()?lines.get(i+1).translation:"");

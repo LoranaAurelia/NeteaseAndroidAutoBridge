@@ -48,6 +48,7 @@ public final class NeteaseHook implements IXposedHookLoadPackage {
                 HookContextHolder.context = context;
                 XposedBridge.log("NeteaseAA: application context captured");
                 installHooks(lpparam.classLoader);
+                PanelLink.listen(context,false);
                 discover(context,lpparam.classLoader);
                 installLyricBridgeHook();
 
@@ -149,6 +150,7 @@ public final class NeteaseHook implements IXposedHookLoadPackage {
                 hooked[i]=true;
             }catch(Throwable error){XposedBridge.log("NeteaseAA: dex target "+error);}
         }
+        PanelLink.report(HookContextHolder.context,hooked[0]&&hooked[1]?"ready":"failed");
         XposedBridge.log("NeteaseAA: dex metadata="+hooked[0]+" lyrics="+hooked[1]);
         return hooked[0]&&hooked[1];
     }

@@ -4,7 +4,7 @@
 
 实验性 LSPosed 模块。在 Android Auto 分屏中保留导航和媒体分页，在网易云音乐卡片里显示方形封面、播放控制和逐行双语歌词。手机负责播放，不需要打开手机悬浮歌词。与网易云音乐、Google 和车厂均无官方关联。
 
-**当前版本为 0.5.4-dhu。自绘界面只适配 Android Auto 18.2.664664-release（versionCode 182664664）。** 其他版本会跳过界面注入。请在停车状态下测试，行驶中不要阅读歌词或调试设备。此实验界面包含滚动文字，未通过 Android Auto 车载应用审核。参见 [Google 车载应用质量规范](https://developer.android.com/docs/quality-guidelines/car-app-quality)。
+**当前版本为 0.6.0-dhu。** AA 18.2.664664-release 的 Compose 分页已在 DHU 上验证。17.4.663054 仅验证 DEX 静态映射，未测试投屏。新版会尝试识别相同结构，未匹配时跳过自绘。请在停车状态下测试，行驶中不要阅读歌词或调试设备。此实验界面包含滚动文字，未通过 Android Auto 车载应用审核。参见 [Google 车载应用质量规范](https://developer.android.com/docs/quality-guidelines/car-app-quality)。
 
 ## 兼容范围
 
@@ -23,9 +23,13 @@
 4. 长按进度条约 380 毫秒，放大后水平拖动，松手跳转。短按或按住不动不跳转。红心和拖动取决于网易云会话是否提供对应动作。红心会实际修改收藏。
 5. 如遇投屏异常，在框架中停用模块并重启相关应用。不要在行驶中排障。
 
+## 外观与状态
+
+打开模块主页可以预览示例歌词与封面，调整配色、字号、句间距和动效。预览不发送播放命令。外观同步和状态回报需要 Android 14 或更新系统。刷新时请保持两个目标进程运行。等待回报可能是系统冻结应用或延迟广播，不能据此认定 Hook 失败。“已加载”表示入口已注册，“卡片已挂载”表示 Android View 已附加到窗口，可能包括预加载卡片，并不保证用户正在观看。
+
 ## 已知限制与数据处理
 
-- **AA 和网易云的适配相互独立。** AA 侧依赖内部 Compose 类及签名，升级后可能需要重新适配。网易云侧按 base APK 路径和修改时间缓存 DEX 识别结果。首次安装或 APK 变化后后台扫描，常规启动直接使用缓存。方法改名或结构变化仍可能失配。失败结果也会缓存，避免反复扫描。
+- **AA 和网易云的适配相互独立。** AA 侧通过两个媒体 TestTag、构造参数、字段访问及 AndroidView 签名定位内部 Compose 类，仍依赖部分字节码模式和 LiveData 访问方法。首次扫描异步执行，若首屏出现较早可能需要重新连接。AA 缓存与网易云缓存各自独立。网易云侧按 base APK 路径和修改时间缓存 DEX 识别结果。首次安装或 APK 变化后后台扫描，常规启动直接使用缓存。方法改名或结构变化仍可能失配。失败结果也会缓存，避免反复扫描。
 - Android 15 及以上，两个入口均识别且缓存写入成功后，会尝试通过重启助手重新启动网易云主进程一次，可能中断播放。系统禁止后台启动时请手动重新打开网易云。未验证所有厂商的后台策略。
 - 逐行显示前一句、当前句和后一句。译文依赖源数据和时间戳，无译文时只显示原文。超长歌词可能省略。无歌词时保留卡片。卡片离开界面约 30 秒后会清除歌词模式偏好，不保证跨布局重建或重连保持。
 - 在网易云进程内读取播放状态和歌词，原生歌词未及时到达时可能向网易云歌词接口请求当前歌曲 ID。桥接应用在本机缓存播放信息和歌词，模块日志可能包含歌曲 ID。部分跨进程广播和导出组件尚未全面校验调用方，建议仅在可信测试设备使用。
@@ -44,9 +48,10 @@ Windows 用 `gradlew.bat`。输出位于 `app/build/outputs/apk/`。Release 构�
 [Build](.github/workflows/build.yml) 在分支推送、PR 或手动运行时执行歌词检查、构建并上传 Debug 和未签名 Release APK。CI 临时调试签名可能随运行变化，不能保证覆盖安装。DEX 测试只在本地运行，需自行提供合法取得的 APK。
 
 ```sh
-javac -encoding UTF-8 -d build/checks app/src/main/java/io/github/neteaseaa/bridge/{LyricParser,CloudDex}.java tests/*.java
+javac -encoding UTF-8 -d build/checks app/src/main/java/io/github/neteaseaa/bridge/{LyricParser,CloudDex,AutoDex}.java tests/*.java
 java -cp build/checks io.github.neteaseaa.bridge.CardChecks
 java -cp build/checks io.github.neteaseaa.bridge.DexChecks /path/to/cloudmusic.apk
+java -cp build/checks io.github.neteaseaa.bridge.AutoChecks /path/to/gearhead/base.apk
 ```
 
 ## 发布
@@ -60,4 +65,4 @@ java -cp build/checks io.github.neteaseaa.bridge.DexChecks /path/to/cloudmusic.a
 | `ANDROID_KEY_ALIAS` | 签名别名 |
 | `ANDROID_KEY_PASSWORD` | 私钥密码 |
 
-更新 `app/build.gradle` 中的 versionCode 和 versionName，提交后推送与版本名完全对应的 `v<versionName>` 标签，例如 `v0.5.4-dhu`。工作流校验版本、签名并验证 APK，上传 APK 与 SHA256SUMS 到 GitHub Releases。含连字符的标签标为预发布。手动运行时若选中标签也会进入发布流程。四项均未配置时只上传未签名构建产物，配置不完整时停止。正式签名与本地 debug 签名不同，无法直接覆盖安装。
+更新 `app/build.gradle` 中的 versionCode 和 versionName，提交后推送与版本名完全对应的 `v<versionName>` 标签，例如 `v0.6.0-dhu`。工作流校验版本、签名并验证 APK，上传 APK 与 SHA256SUMS 到 GitHub Releases。含连字符的标签标为预发布。手动运行时若选中标签也会进入发布流程。四项均未配置时只上传未签名构建产物，配置不完整时停止。正式签名与本地 debug 签名不同，无法直接覆盖安装。

@@ -7,7 +7,7 @@ import de.robv.android.xposed.*;
 import java.lang.reflect.*;
 import java.util.*;
 
-/** AA 182664664 only. Keep the host pager, page keys, gestures and card clipping. */
+/** DEX-resolved AA adapter. Keep the host pager, page keys, gestures and card clipping. */
 final class ComposeCards {
     private static final Map<Object, Object> models = new WeakHashMap<>();
     private static boolean logged;
@@ -16,20 +16,24 @@ final class ComposeCards {
         return Class.forName(name, false, loader);
     }
 
-    static void install(ClassLoader loader, Context context) throws Exception {
-        Class<?> callback = type(loader,"agen"), composer = type(loader,"cae");
-        Class<?> modifier = type(loader,"clv");
-        Method view = type(loader,"dsl").getDeclaredMethod("b",callback,modifier,callback,composer,int.class,int.class);
-        Object empty = modifier.getField("g").get(null);
-        Object fill = type(loader,"ayq").getDeclaredMethod("c",modifier,float.class).invoke(null,empty,1f);
-        Object unit = type(loader,"agas").getField("a").get(null);
-        Class<?> page = type(loader,"ocg"), host = type(loader,"ocd");
-        Method render = page.getMethod("invoke",Object.class,Object.class,Object.class);
-        Field index = page.getField("a"), suggestion = page.getField("b"), players = page.getField("e");
-        Field pager = page.getField("k"), owner = host.getField("e"), model = host.getField("f");
-        Field component = type(loader,"oem").getField("b");
-        Method source = type(loader,"odl").getMethod("k");
-        Method value = type(loader,"ewi").getMethod("e");
+    static void install(ClassLoader loader, Context context, String[] m) throws Exception {
+        Class<?> callback=type(loader,m[3]), composer=type(loader,m[1]), modifier=type(loader,m[2]);
+        Method view=type(loader,m[23]).getDeclaredMethod(m[24],callback,modifier,callback,composer,int.class,int.class);
+        Object empty=modifier.getField(m[14]).get(null);
+        Object fill=type(loader,m[15]).getDeclaredMethod(m[16],modifier,float.class).invoke(null,empty,1f);
+        Object unit=type(loader,m[11]).getField(m[12]).get(null);
+        Class<?> page=type(loader,m[0]), host=type(loader,m[17]);
+        Method render=page.getMethod("invoke",Object.class,Object.class,Object.class);
+        Field index=page.getField(m[5]), suggestion=page.getField(m[4]), players=page.getField(m[6]);
+        Field pager=page.getField(m[8]), owner=host.getField(m[18]), model=host.getField(m[19]);
+        Field component=type(loader,m[9]).getField(m[10]);
+        Method source=type(loader,m[20]).getMethod(m[21]);
+        Method value=type(loader,m[22]).getMethod("e");
+        if(view.getReturnType()!=void.class || !callback.isInterface() || !modifier.isInstance(fill)
+                || component.getType()!=ComponentName.class || model.getType()!=source.getDeclaringClass()
+                || pager.getType()!=owner.getType() || index.getType()!=int.class
+                || suggestion.getType()!=int.class || !List.class.isAssignableFrom(players.getType()))
+            throw new IllegalArgumentException("AA adapter signature");
         Object factory = Proxy.newProxyInstance(loader,new Class<?>[]{callback},(proxy,method,args)->{
                 switch (method.getName()) {
                     case "invoke": return new LyricsOverlayView((Context)args[0]);

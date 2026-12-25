@@ -20,27 +20,53 @@ final class GearheadHook {
             @Override protected void afterHookedMethod(MethodHookParam p) {
                 if (!INITIALIZED.compareAndSet(false,true)) return;
                 Context context = (Context)p.args[0];
-                try {
-                    long version = context.getPackageManager().getPackageInfo(
-                            Protocol.GEARHEAD_PACKAGE,0).getLongVersionCode();
-                    if (version != 182664664L) {
-                        XposedBridge.log("NeteaseAA: unsupported AA " + version);
-                        return;
-                    }
-                    ComposeCards.install(loader,context);
-                    registerSnapshotReceiver(context);
-                } catch (Throwable e) { XposedBridge.log("NeteaseAA: disabled " + e); }
+                if (!Application.getProcessName().endsWith(":projection")) return;
+                registerSnapshotReceiver(context);
+                PanelLink.listen(context,true);
+                SharedPreferences cache=context.getSharedPreferences("neteaseaa_auto_v1",0);
+                String path=context.getApplicationInfo().sourceDir;
+                String key=path+"@"+new java.io.File(path).lastModified();
+                if(key.equals(cache.getString("apk",null))){
+                    activate(context,loader,cache.getString("map",""));
+                    return;
+                }
+                Thread worker=new Thread(()->{
+                    android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+                    String encoded="";
+                    try { encoded=String.join("|",AutoDex.resolve(path)); }
+                    catch(Throwable e){XposedBridge.log("NeteaseAA: AA scan "+e);}
+                    cache.edit().putString("apk",key).putString("map",encoded).commit();
+                    String result=encoded;
+                    new android.os.Handler(android.os.Looper.getMainLooper()).post(()->activate(context,loader,result));
+                },"AA-Media-Dex");
+                worker.start();
             }
         });
     }
 
+    private static void activate(Context context,ClassLoader loader,String encoded){
+        try {
+            String[] map=encoded.split("[|]");
+            if(map.length!=25)throw new IllegalStateException("no match");
+            ComposeCards.install(loader,context,map);
+            PanelLink.report(context,"ready");
+        } catch(Throwable e){
+            PanelLink.report(context,"failed");
+            XposedBridge.log("NeteaseAA: disabled "+e);
+        }
+    }
+    static void style(int style){
+        for(LyricsOverlayView v:new ArrayList<>(views))v.style(style);
+    }
     static void attach(LyricsOverlayView view) {
         views.add(view);
+        view.style(PanelLink.style);
+        PanelLink.report(view.getContext(),"mounted");
         view.setSnapshot(snapshot);
         view.getContext().sendBroadcast(new Intent(Protocol.ACTION_GEARHEAD_REQUEST)
                 .setPackage(Protocol.NETEASE_PACKAGE));
     }
-    static void detach(LyricsOverlayView view) { views.remove(view); }
+    static void detach(LyricsOverlayView view) { views.remove(view); if(views.isEmpty())PanelLink.report(view.getContext(),"ready"); }
 
     static String describe(View view) {
         if (view == null) return "null";

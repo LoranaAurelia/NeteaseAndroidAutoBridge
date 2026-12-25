@@ -10,8 +10,8 @@ android {
         applicationId 'io.github.neteaseaa.bridge'
         minSdk 28
         targetSdk 35
-        versionCode 22
-        versionName '0.5.4-dhu'
+        versionCode 23
+        versionName '0.6.0-dhu'
     }
 
     buildFeatures {
