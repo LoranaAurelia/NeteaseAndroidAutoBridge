@@ -4,7 +4,7 @@
 
 实验性 LSPosed 模块。在 Android Auto 分屏中保留导航和媒体分页，在网易云音乐卡片里显示方形封面、播放控制和逐行双语歌词。手机负责播放，不需要打开手机悬浮歌词。与网易云音乐、Google 和车厂均无官方关联。
 
-**当前版本为 0.6.3-dhu。** AA 18.2.664664-release 的 Compose 分页已在 DHU 上验证。17.4.663054 仅验证 DEX 静态映射，未测试投屏。新版会尝试识别相同结构，未匹配时跳过自绘。请在停车状态下测试，行驶中不要阅读歌词或调试设备。此实验界面包含滚动文字，未通过 Android Auto 车载应用审核。参见 [Google 车载应用质量规范](https://developer.android.com/docs/quality-guidelines/car-app-quality)。
+**[下载正式版 APK](https://github.com/LoranaAurelia/NeteaseAndroidAutoBridge/releases/latest)**。AA 18.2.664664-release 的 Compose 分页已在 DHU 上验证。17.4.663054 仅验证 DEX 静态映射，未测试投屏。新版会尝试识别相同结构，未匹配时跳过自绘。请在停车状态下测试，行驶中不要阅读歌词或调试设备。此实验界面包含滚动文字，未通过 Android Auto 车载应用审核。参见 [Google 车载应用质量规范](https://developer.android.com/docs/quality-guidelines/car-app-quality)。
 
 ## 兼容范围
 
@@ -56,7 +56,11 @@ java -cp build/checks io.github.neteaseaa.bridge.AutoChecks /path/to/gearhead/ba
 
 ## 发布
 
-[Release](.github/workflows/release.yml) 可在 Actions 中选择分支手动预演，只生成未签名产物。正式发布前，在仓库 Actions Secrets 中配置以下四项，务必保存好原始签名文件并始终使用同一签名。
+从 v0.6.3 开始，GitHub Releases 中的正式版和预发布版共用固定签名。下载版本号更高的 APK 直接覆盖安装，保留模块数据。调试包与自行签名的包通常无法直接升级到官方包。
+
+发布证书 SHA-256 为 `596df3af450dda3ff0c997f2d7a69c68a22680d02a958f8913b56276d67bc364`。用 `apksigner verify --print-certs 文件名.apk` 核对。每次发布的 SHA256SUMS 是该版本 APK 的文件校验值，随版本变化。
+
+[Release](.github/workflows/release.yml) 可在 Actions 中选择分支手动预演，只生成未签名产物。签名在独立任务完成。GitHub 的 `release` 环境仅允许匹配 `v*` 的标签，以下四项保存在环境 Secrets 中。请离线备份原始签名文件和密码。
 
 | Secret | 内容 |
 | --- | --- |
@@ -65,4 +69,4 @@ java -cp build/checks io.github.neteaseaa.bridge.AutoChecks /path/to/gearhead/ba
 | `ANDROID_KEY_ALIAS` | 签名别名 |
 | `ANDROID_KEY_PASSWORD` | 私钥密码 |
 
-更新 `app/build.gradle` 中的 versionCode 和 versionName，提交后推送与版本名完全对应的 `v<versionName>` 标签，例如 `v0.6.3-dhu`。工作流校验版本、签名并验证 APK，上传 APK 与 SHA256SUMS 到 GitHub Releases。含连字符的标签标为预发布。手动运行时若选中标签也会进入发布流程。四项均未配置时只上传未签名构建产物，配置不完整时停止。正式签名与本地 debug 签名不同，无法直接覆盖安装。
+递增 `app/build.gradle` 中的 versionCode 并更新 versionName，提交后推送与版本名完全对应的 `v<versionName>` 标签，例如 `v0.6.3`。含连字符的标签标为预发布。手动运行时若选中标签也会进入发布流程。保留历次发布说明的 `versionCode=数字` 行，工作流会比较所有已发布版本。包名、版本、签名指纹不符或缺少密钥时停止发布。验证通过后上传 APK 与 SHA256SUMS。

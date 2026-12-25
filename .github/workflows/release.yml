@@ -8,14 +8,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release
 
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -41,10 +39,50 @@ jobs:
             echo "::error::Tag must match v$version"
             exit 1
           fi
-          mkdir dist
-          cp app/build/outputs/apk/release/app-release-unsigned.apk "dist/NeteaseAA-$version-unsigned.apk"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-${{ github.run_id }}-${{ github.run_attempt }}
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 3
+  release:
+    needs: build
+    if: github.ref_type == 'tag'
+    environment: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      CERT_SHA256: 596df3af450dda3ff0c997f2d7a69c68a22680d02a958f8913b56276d67bc364
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: unsigned-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Check APK identity and upgrade order
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          if [[ ! -x "$tools/apksigner" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0"
+          fi
+          "$tools/aapt" dump badging app-release-unsigned.apk > badging
+          grep -q "^package: name='io.github.neteaseaa.bridge' " badging
+          ! grep -q '^application-debuggable' badging || exit 1
+          code=$(awk -F"'" '/^package: / {print $4}' badging)
+          version=$(awk -F"'" '/^package: / {print $6}' badging)
+          [[ "$code" =~ ^[1-9][0-9]*$ && "v$version" == "$GITHUB_REF_NAME" ]]
+          gh api --paginate "repos/$GH_REPO/releases" | jq -r '.[] | select(.draft == false) | .body | capture("versionCode=(?<code>[0-9]+)").code' > previous
+          last=$(sort -nr previous | sed -n '1p')
+          if (( code <= ${last:-26} )); then
+            echo "::error::Increase versionCode above ${last:-26}"
+            exit 1
+          fi
+          echo "VERSION_CODE=$code" >> "$GITHUB_ENV"
       - name: Sign tagged release
-        if: github.ref_type == 'tag'
         env:
           STORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -52,32 +90,25 @@ jobs:
           KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          if [[ -z "$STORE" && -z "$STORE_PASS" && -z "$KEY_ALIAS" && -z "$KEY_PASS" ]]; then
-            echo "::warning::Signing secrets missing. Only unsigned artifacts will be created."
-            exit 0
-          fi
           : "${STORE:?Missing keystore}" "${STORE_PASS:?Missing store password}" "${KEY_ALIAS:?Missing alias}" "${KEY_PASS:?Missing key password}"
           umask 077
           keyfile=$(mktemp)
           trap 'rm -f -- "$keyfile"' EXIT
           printf '%s' "$STORE" | base64 --decode > "$keyfile"
           signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          mkdir dist
           out="dist/NeteaseAA-${GITHUB_REF_NAME#v}.apk"
-          "$signer" sign --ks "$keyfile" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASS --key-pass env:KEY_PASS --out "$out" dist/*-unsigned.apk
-          "$signer" verify --verbose "$out"
+          "$signer" sign --ks "$keyfile" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASS --key-pass env:KEY_PASS --out "$out" app-release-unsigned.apk
+          "$signer" verify --verbose --print-certs "$out" > verification
+          cat verification
+          grep -Fxq 'Number of signers: 1' verification
+          grep -Fxq "Signer #1 certificate SHA-256 digest: $CERT_SHA256" verification
           (cd dist && sha256sum "$(basename "$out")" > SHA256SUMS)
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release-build-${{ github.run_id }}
-          path: |
-            dist/*.apk
-            dist/SHA256SUMS
-          if-no-files-found: error
       - name: Publish verified APK
-        if: github.ref_type == 'tag' && hashFiles('dist/SHA256SUMS') != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           flags=()
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease); fi
-          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes "${flags[@]}" "dist/NeteaseAA-${GITHUB_REF_NAME#v}.apk" dist/SHA256SUMS
+          printf '请下载下方 NeteaseAA APK。已安装本项目正式版可直接覆盖升级。调试版签名不同。\n\nversionCode=%s\n\n证书 SHA-256 `%s`\n' "$VERSION_CODE" "$CERT_SHA256" > notes
+          gh release create "$GITHUB_REF_NAME" --verify-tag --notes-file notes --generate-notes "${flags[@]}" "dist/NeteaseAA-${GITHUB_REF_NAME#v}.apk" dist/SHA256SUMS
