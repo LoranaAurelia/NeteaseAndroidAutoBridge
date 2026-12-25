@@ -46,7 +46,7 @@ public final class StatusActivity extends Activity {
             b.setTextSize(bit==4?25:14);
             b.setText(names[i]);
             if(bit==4)b.setTextColor(LyricsOverlayView.ACCENTS[i]);
-            else b.setTypeface(Typeface.create(LyricsOverlayView.FONTS[i],Typeface.NORMAL));
+            else b.setTypeface(LyricsOverlayView.fontChoice(i));
             b.setContentDescription(bit==4?new String[]{"暖黄","珊瑚","薄荷","天蓝","淡紫","白色"}[i]:names[i]);
             group.addView(b,new RadioGroup.LayoutParams(0,-2,1));
             b.setOnCheckedChangeListener((v,on)->v.setBackgroundColor(on?0xff3b4053:Color.TRANSPARENT));
@@ -59,6 +59,10 @@ public final class StatusActivity extends Activity {
             prefs.edit().putInt("style",style).apply();
             preview.style(style);
             PanelLink.sync(this,false);
+            if(bit==7)preview.post(()->{
+                android.graphics.Rect area=new android.graphics.Rect(0,0,preview.getWidth(),preview.getHeight());
+                preview.requestRectangleOnScreen(area,false);
+            });
         });
         column.addView(group);
     }
@@ -113,7 +117,7 @@ public final class StatusActivity extends Activity {
         label("示例数据 · 点击歌词或封面切换，预览不会控制播放",12,0xffc4bcca);
         section("外观");
         choose("按钮与高亮色",new String[]{"●","●","●","●","●","●"},4,7);
-        choose("字体",new String[]{"默认","中黑","衬线","等宽"},7,3);
+        choose("字体",new String[]{"系统默认","黑体","宋体","等宽"},7,3);
         option("当前句彩色高亮（原文和译文）",512);
         option("深海蓝配色",1);
         option("加大歌词字号",2);

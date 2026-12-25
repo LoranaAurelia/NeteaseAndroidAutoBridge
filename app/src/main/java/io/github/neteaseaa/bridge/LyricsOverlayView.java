@@ -20,16 +20,34 @@ final class LyricsOverlayView extends LinearLayout {
     private final boolean preview;
     static final int[] ACCENTS={0xffffdc74,0xffff929f,0xff78e3cf,0xff91caff,0xffcab1ff,0xfff5f6ff};
     static final String[] FONTS={"sans-serif","sans-serif-medium","serif","monospace"};
+    private static final Typeface[] loaded=new Typeface[4];
+    static Typeface fontChoice(int index){
+        if(index==0)return Typeface.DEFAULT;
+        if(loaded[index]!=null)return loaded[index];
+        String file=index==1?"NotoSansCJK-Regular.ttc":index==2?"NotoSerifCJK-Regular.ttc":"DroidSansMono.ttf";
+        Typeface result=null;
+        try{
+            result=new Typeface.Builder("/system/fonts/"+file).setTtcIndex(index==3?0:2).build();
+        }catch(RuntimeException ignored){}
+        if(result==null)result=Typeface.create(FONTS[index],Typeface.NORMAL);
+        return loaded[index]=result;
+    }
     private int accent=ACCENTS[0];
     private Typeface face=Typeface.DEFAULT, bold=Typeface.DEFAULT_BOLD;
     private int appearance;
     void style(int value){
         appearance=value;
         accent=ACCENTS[Math.min(ACCENTS.length-1,(value>>4)&7)];
-        face=Typeface.create(FONTS[(value>>7)&3],Typeface.NORMAL);
-        bold=Typeface.create(face,800,false);
-        heading.setTypeface(bold);
-        for(TextView v:new TextView[]{before,after,beforeTr,afterTr,elapsed,total})v.setTypeface(face);
+        int index=(value>>7)&3;
+        face=fontChoice(index);
+        bold=index==0?Typeface.DEFAULT_BOLD:face;
+        for(TextView v:new TextView[]{heading,title,caption,before,after,beforeTr,afterTr,elapsed,total}){
+            boolean focused=v==heading||v==title||v==caption;
+            v.setTypeface(focused?bold:face);
+            v.getPaint().setFakeBoldText(index!=0 && (focused||index==1));
+            v.setLetterSpacing(index==3?.055f:0f);
+            v.invalidate();
+        }
         for(TextView v:new TextView[]{before,after,beforeTr,afterTr})v.setTextColor(0xffaba9b9);
         ((android.graphics.drawable.GradientDrawable)play.getBackground()).setColor(accent);
         previous.setTextColor(accent);
@@ -239,8 +257,7 @@ final class LyricsOverlayView extends LinearLayout {
         after.setPadding(0,gap,0,0);
         title.setMaxLines(compact?1:2);
         heading.setMaxLines(lyrics&&!tight?2:1);
-        title.setTypeface(bold);
-        caption.setTypeface(paired?bold:face);
+
         int activeInk=lyrics && !lines.isEmpty() && (appearance&512)==0 ? accent : Color.WHITE;
         title.setTextColor(activeInk);
         caption.setTextColor(paired?activeInk:0xffe2d8e2);
