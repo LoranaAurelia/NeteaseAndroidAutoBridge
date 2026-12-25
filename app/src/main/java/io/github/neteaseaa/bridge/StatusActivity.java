@@ -123,6 +123,9 @@ public final class StatusActivity extends Activity {
         option("加大歌词字号",2);
         option("加宽句间距",4);
         option("关闭切换与滚动动画",8);
+        section("播放卡片");
+        option("自动切换歌词与封面",CardMode.AUTO);
+        label("有歌词时显示歌词，纯音乐或等待歌词时显示封面。手动切页后，本曲保持你的选择。",13,0xffc4bcca);
         section("诊断日志");
         Switch logging=new Switch(this);
         logging.setText("记录模块日志");

@@ -56,7 +56,13 @@ final class GearheadHook {
         }
     }
     static void style(int style){
-        for(LyricsOverlayView v:new ArrayList<>(views))v.style(style);
+        for(LyricsOverlayView v:new ArrayList<>(views)){
+            v.style(style);
+            v.refreshPage();
+        }
+    }
+    static void refreshPages(){
+        for(LyricsOverlayView v:new ArrayList<>(views))v.refreshPage();
     }
     static void attach(LyricsOverlayView view) {
         views.add(view);

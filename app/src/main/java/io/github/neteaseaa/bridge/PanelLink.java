@@ -7,6 +7,10 @@ import android.os.Build;
 /** Only style presets and last observed hook state travel over this channel. */
 public final class PanelLink extends BroadcastReceiver {
     private static final String STYLE=Protocol.BRIDGE_PACKAGE+".APPEARANCE";
+    private static final String CACHE="neteaseaa_appearance";
+    private static final int STYLE_MASK=2047;
+    private static final android.os.Handler main=new android.os.Handler(android.os.Looper.getMainLooper());
+    private static final Runnable retry=()->sendReport(PanelLink.host,"mounted");
     static volatile int style;
     private static volatile Context host;
     private static volatile boolean logging;
@@ -33,13 +37,19 @@ public final class PanelLink extends BroadcastReceiver {
     static void listen(Context c,boolean aa){
         if(Build.VERSION.SDK_INT<34)return;
         host=c;
+        if(aa)style=c.getSharedPreferences(CACHE,0).getInt("style",0)&STYLE_MASK;
         c.registerReceiver(new BroadcastReceiver(){
             @Override public void onReceive(Context ctx,Intent i){
                 if(!Protocol.BRIDGE_PACKAGE.equals(getSentFromPackage()))return;
                 logging=i.getBooleanExtra("log",false);
-                if(aa){
-                    style=i.getIntExtra("style",0)&1023;
-                    GearheadHook.style(style);
+                if(aa && i.hasExtra("style")){
+                    main.removeCallbacks(retry);
+                    int next=i.getIntExtra("style",0)&STYLE_MASK;
+                    if(next!=style){
+                        style=next;
+                        c.getSharedPreferences(CACHE,0).edit().putInt("style",style).apply();
+                        GearheadHook.style(style);
+                    }
                 }
                 if(i.getBooleanExtra("query",false)){
                     android.os.ResultReceiver callback=i.getParcelableExtra("reply",android.os.ResultReceiver.class);
@@ -70,6 +80,12 @@ public final class PanelLink extends BroadcastReceiver {
     }
     static void report(Context c,String value){
         state=value;
+        if(Build.VERSION.SDK_INT<34)return;
+        main.removeCallbacks(retry);
+        if("mounted".equals(value))main.postDelayed(retry,2500);
+        sendReport(c,value);
+    }
+    private static void sendReport(Context c,String value){
         send(c,new Intent().setClassName(Protocol.BRIDGE_PACKAGE,Protocol.BRIDGE_PACKAGE+".PanelLink")
                 .putExtra("state",value).putExtra("version",BuildConfig.VERSION_NAME));
     }
@@ -78,13 +94,16 @@ public final class PanelLink extends BroadcastReceiver {
         String sender=getSentFromPackage();
         boolean aa=Protocol.GEARHEAD_PACKAGE.equals(sender);
         if(!aa&&!Protocol.NETEASE_PACKAGE.equals(sender)){
-            try{
-                if(c.getPackageManager().getPackageUid(Protocol.NETEASE_PACKAGE,0)!=getSentFromUid())return;
-            }catch(Exception ignored){return;}
+            aa=matches(c,Protocol.GEARHEAD_PACKAGE);
+            if(!aa&&!matches(c,Protocol.NETEASE_PACKAGE))return;
         }
         if(i.hasExtra("event")){record(c,i.getStringExtra("event"));return;}
         save(c,aa,i.getStringExtra("state"),i.getStringExtra("version"));
         sync(c,false);
+    }
+    private boolean matches(Context c,String pkg){
+        try{return c.getPackageManager().getPackageUid(pkg,0)==getSentFromUid();}
+        catch(Exception ignored){return false;}
     }
     private static void save(Context c,boolean aa,String status,String version){
         String key=aa?"auto":"cloud";

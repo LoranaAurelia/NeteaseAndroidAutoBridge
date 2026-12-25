@@ -36,6 +36,7 @@ final class LyricsOverlayView extends LinearLayout {
     private Typeface face=Typeface.DEFAULT, bold=Typeface.DEFAULT_BOLD;
     private int appearance;
     void style(int value){
+        if(!preview)mode.configure(value);
         appearance=value;
         accent=ACCENTS[Math.min(ACCENTS.length-1,(value>>4)&7)];
         int index=(value>>7)&3;
@@ -62,10 +63,11 @@ final class LyricsOverlayView extends LinearLayout {
     }
     private int font(float size){return dp(size*((appearance&2)==0?1f:1.12f));}
 
-    private static boolean preferLyrics;
+    private static final CardMode mode=new CardMode();
+    private boolean available;
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static int attached;
-    private static final Runnable reset = () -> { if (attached==0) preferLyrics=false; };
+    private static final Runnable reset = () -> { if (attached==0) mode.reset(); };
     private final TextView heading, before, beforeTr, title, caption, after, afterTr, elapsed, total;
     private final LinearLayout body;
     private boolean bilingual, dense;
@@ -90,7 +92,7 @@ final class LyricsOverlayView extends LinearLayout {
     LyricsOverlayView(Context context,boolean preview) {
         super(context);
         this.preview=preview;
-        lyrics=preview||preferLyrics;
+        lyrics=preview;
         manager=context.getSystemService(MediaSessionManager.class);
         setOrientation(VERTICAL);
         setPadding(dp(12),dp(8),dp(12),dp(4));
@@ -123,12 +125,13 @@ final class LyricsOverlayView extends LinearLayout {
         after=label(body,15,0xffc2b9ca,2);
         afterTr=label(body,17,0xffd8cfdc,2);
         body.setOnClickListener(v -> {
-            lyrics=!lyrics;
-            if(!preview)preferLyrics=lyrics;
-            displayed=Integer.MIN_VALUE;
-            updateMode();
-            if((appearance&8)==0) reveal(9);
-            refresh();
+            if(preview){
+                switchPage(!lyrics);
+                refresh();
+            }else{
+                mode.choose(!lyrics);
+                GearheadHook.refreshPages();
+            }
             if(!preview) PanelLink.log("NeteaseAA: mode lyrics="+lyrics+" lines="+lines.size());
         });
         LinearLayout times=new LinearLayout(context);
@@ -162,6 +165,17 @@ final class LyricsOverlayView extends LinearLayout {
         play.setTextColor(0xff28211c);
     }
 
+    private void switchPage(boolean showLyrics){
+        if(lyrics==showLyrics)return;
+        lyrics=showLyrics;
+        displayed=Integer.MIN_VALUE;
+        updateMode();
+        if((appearance&8)==0 && isLaidOut() && isShown())reveal(9);
+    }
+    void refreshPage(){
+        switchPage(mode.showLyrics(available));
+        refresh();
+    }
     private void reveal(int offset){
         body.animate().cancel();
         body.setAlpha(.48f);
@@ -287,7 +301,9 @@ final class LyricsOverlayView extends LinearLayout {
         }
         main.removeCallbacks(reset);
         attached++;
-        lyrics=preferLyrics;
+        mode.configure(PanelLink.style);
+        lyrics=mode.showLyrics(available);
+        displayed=Integer.MIN_VALUE;
         updateMode();
         GearheadHook.attach(this);
         try {
@@ -354,6 +370,7 @@ final class LyricsOverlayView extends LinearLayout {
             lastText=next.lyric;
             lastTranslation=next.translationLyric;
             lines=LyricParser.parse(lastText,lastTranslation);
+            available=LyricParser.hasLyrics(lines);
             bilingual=false;
             int longCount=0;
             for(LyricParser.Line line:lines){
@@ -364,7 +381,11 @@ final class LyricsOverlayView extends LinearLayout {
             requestLayout();
             displayed=Integer.MIN_VALUE;
         }
-        refresh();
+        if(preview)refresh();
+        else{
+            mode.track(next.mediaId.isEmpty()?next.title:next.mediaId);
+            refreshPage();
+        }
     }
 
     private void refresh(){

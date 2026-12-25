@@ -26,7 +26,7 @@ jobs:
       - name: Prepare SDK and run lyric tests
         run: |
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
-          javac -encoding UTF-8 -d "$RUNNER_TEMP/tests" app/src/main/java/io/github/neteaseaa/bridge/{LyricParser,CloudDex,AutoDex}.java tests/*.java
+          javac -encoding UTF-8 -d "$RUNNER_TEMP/tests" app/src/main/java/io/github/neteaseaa/bridge/{CardMode,LyricParser,CloudDex,AutoDex}.java tests/*.java
           java -cp "$RUNNER_TEMP/tests" io.github.neteaseaa.bridge.CardChecks
       - name: Assemble APKs
         run: ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease

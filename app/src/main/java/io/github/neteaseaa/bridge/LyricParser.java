@@ -45,6 +45,14 @@ final class LyricParser {
         return result;
     }
 
+    static boolean hasLyrics(List<Line> lines) {
+        for(Line line:lines){
+            String text=line.text.replaceAll("[\\s\\p{P}　♪♫]+","").toLowerCase(java.util.Locale.ROOT);
+            if(!text.isEmpty() && !text.matches("纯音乐(请欣赏)?|暂无歌词|暂无滚动歌词|无歌词|instrumental|nolyrics"))return true;
+        }
+        return false;
+    }
+
     static int currentIndex(List<Line> lines, long positionMs) {
         if (lines.isEmpty()) return -1;
         int current = 0;

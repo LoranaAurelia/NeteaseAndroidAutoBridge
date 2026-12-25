@@ -15,6 +15,36 @@ public final class CardChecks {
         check(LyricParser.parse("[00:05]a","[00:07]b").get(0).translation.isEmpty());
         check(LyricParser.parse("[00:05]<00:05.2>now","").get(0).text.equals("now"));
         check(LyricParser.formatTime(232000).equals("3:52"));
-        System.out.println("9 lyric checks passed");
+        check(!LyricParser.hasLyrics(LyricParser.parse("[00:00]纯音乐，请欣赏！","")));
+        check(!LyricParser.hasLyrics(LyricParser.parse("[00:00]暂无歌词","")));
+        check(!LyricParser.hasLyrics(LyricParser.parse("[00:00]Instrumental","")));
+        check(LyricParser.hasLyrics(lines));
+        CardMode mode=new CardMode();
+        mode.configure(535);
+        mode.track("one");
+        check(!mode.showLyrics(true));
+        mode.choose(true);
+        mode.track("two");
+        check(mode.showLyrics(false));
+        mode.configure(535|CardMode.AUTO);
+        check(!mode.showLyrics(false));
+        check(mode.showLyrics(true));
+        mode.choose(false);
+        mode.track("two");
+        mode.configure(279|CardMode.AUTO);
+        check(!mode.showLyrics(true));
+        mode.track("three");
+        check(mode.showLyrics(true));
+        mode.track("four");
+        check(!mode.showLyrics(false));
+        mode.choose(true);
+        check(mode.showLyrics(false));
+        mode.track("five");
+        check(!mode.showLyrics(false));
+        mode.configure(279);
+        check(mode.showLyrics(false));
+        mode.reset();
+        check(!mode.showLyrics(true));
+        System.out.println("Lyric and card mode checks passed");
     }
 }
