@@ -38,7 +38,7 @@ public final class PanelLink extends BroadcastReceiver {
                 if(!Protocol.BRIDGE_PACKAGE.equals(getSentFromPackage()))return;
                 logging=i.getBooleanExtra("log",false);
                 if(aa){
-                    style=i.getIntExtra("style",0)&511;
+                    style=i.getIntExtra("style",0)&1023;
                     GearheadHook.style(style);
                 }
                 if(i.getBooleanExtra("query",false)){

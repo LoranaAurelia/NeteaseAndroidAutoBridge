@@ -68,10 +68,11 @@ public final class StatusActivity extends Activity {
         sw.setTextColor(0xffedeaf3);
         sw.setTextSize(16);
         sw.setMinHeight(dp(50));
-        sw.setChecked((prefs.getInt("style",0)&bit)!=0);
+        boolean inverse=bit==512;
+        sw.setChecked(((prefs.getInt("style",0)&bit)!=0)!=inverse);
         sw.setOnCheckedChangeListener((b,on)->{
             int old=prefs.getInt("style",0);
-            int value=on?old|bit:old&~bit;
+            int value=(on!=inverse)?old|bit:old&~bit;
             prefs.edit().putInt("style",value).apply();
             preview.style(value);
             PanelLink.sync(this,false);
@@ -113,6 +114,7 @@ public final class StatusActivity extends Activity {
         section("外观");
         choose("按钮与高亮色",new String[]{"●","●","●","●","●","●"},4,7);
         choose("字体",new String[]{"默认","中黑","衬线","等宽"},7,3);
+        option("当前句彩色高亮（原文和译文）",512);
         option("深海蓝配色",1);
         option("加大歌词字号",2);
         option("加宽句间距",4);

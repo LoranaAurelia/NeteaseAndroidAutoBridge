@@ -4,7 +4,7 @@
 
 实验性 LSPosed 模块。在 Android Auto 分屏中保留导航和媒体分页，在网易云音乐卡片里显示方形封面、播放控制和逐行双语歌词。手机负责播放，不需要打开手机悬浮歌词。与网易云音乐、Google 和车厂均无官方关联。
 
-**当前版本为 0.6.1-dhu。** AA 18.2.664664-release 的 Compose 分页已在 DHU 上验证。17.4.663054 仅验证 DEX 静态映射，未测试投屏。新版会尝试识别相同结构，未匹配时跳过自绘。请在停车状态下测试，行驶中不要阅读歌词或调试设备。此实验界面包含滚动文字，未通过 Android Auto 车载应用审核。参见 [Google 车载应用质量规范](https://developer.android.com/docs/quality-guidelines/car-app-quality)。
+**当前版本为 0.6.2-dhu。** AA 18.2.664664-release 的 Compose 分页已在 DHU 上验证。17.4.663054 仅验证 DEX 静态映射，未测试投屏。新版会尝试识别相同结构，未匹配时跳过自绘。请在停车状态下测试，行驶中不要阅读歌词或调试设备。此实验界面包含滚动文字，未通过 Android Auto 车载应用审核。参见 [Google 车载应用质量规范](https://developer.android.com/docs/quality-guidelines/car-app-quality)。
 
 ## 兼容范围
 
@@ -25,7 +25,7 @@
 
 ## 外观与状态
 
-打开模块主页可以预览示例歌词与封面，选择六种按钮与当前句高亮色、四种系统字体、背景配色、字号、句间距和动效。字体由系统提供，部分中文或日文字符可能使用相同的回退字体。预览不发送播放命令。外观同步和状态回报需要 Android 14 或更新系统。刷新时请保持两个目标进程运行。等待回报可能是系统冻结应用或延迟广播，不能据此认定 Hook 失败。“已加载”表示入口已注册，“卡片已挂载”表示 Android View 已附加到窗口，可能包括预加载卡片，并不保证用户正在观看。
+打开模块主页可以预览示例歌词与封面，选择六种按钮与当前句高亮色、四种系统字体、背景配色、字号、句间距和动效。当前句彩色高亮默认开启，同时作用于原文和译文。关闭后两行恢复白色，按钮和进度条仍保留选色。字体由系统提供，部分中文或日文字符可能使用相同的回退字体。预览不发送播放命令。外观同步和状态回报需要 Android 14 或更新系统。刷新时请保持两个目标进程运行。等待回报可能是系统冻结应用或延迟广播，不能据此认定 Hook 失败。“已加载”表示入口已注册，“卡片已挂载”表示 Android View 已附加到窗口，可能包括预加载卡片，并不保证用户正在观看。
 
 ## 已知限制与数据处理
 
@@ -65,4 +65,4 @@ java -cp build/checks io.github.neteaseaa.bridge.AutoChecks /path/to/gearhead/ba
 | `ANDROID_KEY_ALIAS` | 签名别名 |
 | `ANDROID_KEY_PASSWORD` | 私钥密码 |
 
-更新 `app/build.gradle` 中的 versionCode 和 versionName，提交后推送与版本名完全对应的 `v<versionName>` 标签，例如 `v0.6.1-dhu`。工作流校验版本、签名并验证 APK，上传 APK 与 SHA256SUMS 到 GitHub Releases。含连字符的标签标为预发布。手动运行时若选中标签也会进入发布流程。四项均未配置时只上传未签名构建产物，配置不完整时停止。正式签名与本地 debug 签名不同，无法直接覆盖安装。
+更新 `app/build.gradle` 中的 versionCode 和 versionName，提交后推送与版本名完全对应的 `v<versionName>` 标签，例如 `v0.6.2-dhu`。工作流校验版本、签名并验证 APK，上传 APK 与 SHA256SUMS 到 GitHub Releases。含连字符的标签标为预发布。手动运行时若选中标签也会进入发布流程。四项均未配置时只上传未签名构建产物，配置不完整时停止。正式签名与本地 debug 签名不同，无法直接覆盖安装。

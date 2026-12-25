@@ -241,8 +241,9 @@ final class LyricsOverlayView extends LinearLayout {
         heading.setMaxLines(lyrics&&!tight?2:1);
         title.setTypeface(bold);
         caption.setTypeface(paired?bold:face);
-        title.setTextColor(lyrics && (!paired || caption.length()==0)?accent:Color.WHITE);
-        caption.setTextColor(paired?accent:0xffe2d8e2);
+        int activeInk=lyrics && !lines.isEmpty() && (appearance&512)==0 ? accent : Color.WHITE;
+        title.setTextColor(activeInk);
+        caption.setTextColor(paired?activeInk:0xffe2d8e2);
         title.setTextSize(0,font(paired?(tight?14:small?16:18):(compact?17:22)));
         caption.setTextSize(0,font(paired?(tight?18:small?21:24):(compact?13:16)));
         caption.setMaxLines(lyrics&&!compact?2:1);
