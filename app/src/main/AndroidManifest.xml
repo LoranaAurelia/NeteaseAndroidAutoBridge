@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries><package android:name="com.netease.cloudmusic" /></queries>
+    <application
+        android:name=".BridgeApplication"
+        android:allowBackup="false"
+        android:icon="@drawable/ic_netease"
+        android:label="网易云 Android Auto 桥接"
+        android:roundIcon="@drawable/ic_netease"
+        android:theme="@style/AppTheme">
+
+        <!-- Legacy Xposed metadata is also recognised by LSPosed-compatible frameworks. -->
+        <meta-data android:name="xposedmodule" android:value="true" />
+        <meta-data
+            android:name="xposeddescription"
+            android:value="为网易云音乐提供 Android Auto 媒体会话桥接。" />
+        <meta-data android:name="xposedminversion" android:value="82" />
+
+        <!-- Android Auto discovers media apps through this metadata and service. -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+
+        <activity
+            android:name=".StatusActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity android:name=".ReloadActivity" android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true" android:taskAffinity="io.github.neteaseaa.bridge.reload" />
+
+        <service
+            android:name=".NeteaseMediaBrowserService"
+            android:exported="true"
+            android:label="网易云音乐">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+
+        <!-- Receives playback state and lyrics from the injected process. -->
+        <receiver
+            android:name=".StatusReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="io.github.neteaseaa.bridge.STATUS" />
+                <action android:name="io.github.neteaseaa.bridge.LYRIC_STATUS" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

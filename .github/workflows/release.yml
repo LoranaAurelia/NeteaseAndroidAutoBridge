@@ -1,0 +1,80 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Prepare SDK and run lyric tests
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          javac -encoding UTF-8 -d "$RUNNER_TEMP/tests" app/src/main/java/io/github/neteaseaa/bridge/{LyricParser,CloudDex}.java tests/*.java
+          java -cp "$RUNNER_TEMP/tests" io.github.neteaseaa.bridge.CardChecks
+      - name: Build release and check version
+        run: |
+          ./gradlew --no-daemon :app:assembleRelease
+          version=$(jq -er '.elements[0].versionName' app/build/outputs/apk/release/output-metadata.json)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.-]+)?$ ]]
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::Tag must match v$version"
+            exit 1
+          fi
+          mkdir dist
+          cp app/build/outputs/apk/release/app-release-unsigned.apk "dist/NeteaseAA-$version-unsigned.apk"
+      - name: Sign tagged release
+        if: github.ref_type == 'tag'
+        env:
+          STORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$STORE" && -z "$STORE_PASS" && -z "$KEY_ALIAS" && -z "$KEY_PASS" ]]; then
+            echo "::warning::Signing secrets missing. Only unsigned artifacts will be created."
+            exit 0
+          fi
+          : "${STORE:?Missing keystore}" "${STORE_PASS:?Missing store password}" "${KEY_ALIAS:?Missing alias}" "${KEY_PASS:?Missing key password}"
+          umask 077
+          keyfile=$(mktemp)
+          trap 'rm -f -- "$keyfile"' EXIT
+          printf '%s' "$STORE" | base64 --decode > "$keyfile"
+          signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          out="dist/NeteaseAA-${GITHUB_REF_NAME#v}.apk"
+          "$signer" sign --ks "$keyfile" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASS --key-pass env:KEY_PASS --out "$out" dist/*-unsigned.apk
+          "$signer" verify --verbose "$out"
+          (cd dist && sha256sum "$(basename "$out")" > SHA256SUMS)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-build-${{ github.run_id }}
+          path: |
+            dist/*.apk
+            dist/SHA256SUMS
+          if-no-files-found: error
+      - name: Publish verified APK
+        if: github.ref_type == 'tag' && hashFiles('dist/SHA256SUMS') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes "${flags[@]}" "dist/NeteaseAA-${GITHUB_REF_NAME#v}.apk" dist/SHA256SUMS
