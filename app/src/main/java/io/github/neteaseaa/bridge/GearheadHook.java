@@ -67,10 +67,13 @@ final class GearheadHook {
     static void attach(LyricsOverlayView view) {
         views.add(view);
         view.style(PanelLink.style);
-        PanelLink.report(view.getContext(),"mounted");
         view.setSnapshot(snapshot);
+        reconnect(view);
+    }
+    static void reconnect(LyricsOverlayView view){
+        PanelLink.report(view.getContext(),"mounted");
         view.getContext().sendBroadcast(new Intent(Protocol.ACTION_GEARHEAD_REQUEST)
-                .setPackage(Protocol.NETEASE_PACKAGE));
+                .setPackage(Protocol.NETEASE_PACKAGE).addFlags(Intent.FLAG_RECEIVER_FOREGROUND));
     }
     static void detach(LyricsOverlayView view) { views.remove(view); if(views.isEmpty())PanelLink.report(view.getContext(),"ready"); }
 

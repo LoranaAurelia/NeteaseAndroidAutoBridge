@@ -75,6 +75,20 @@ final class LyricsOverlayView extends LinearLayout {
     private final Button play, heart, previous, next;
     private final HoldSeek progress;
     private final MediaSessionManager manager;
+    private final ComponentName listener=new ComponentName(Protocol.GEARHEAD_PACKAGE,
+            "com.google.android.gearhead.notifications.SharedNotificationListenerManager$ListenerService");
+    private final HeartState heartState=new HeartState();
+    private boolean listening, visible, missingStar, retryPending;
+    private int retries;
+    private long lastReconnect;
+    private static long nextHeartTap;
+    private final Runnable retrySession=()->{retryPending=false;readSessions();};
+    private final Runnable verifyHeart=this::checkHeart;
+    private void checkHeart(){
+        readSessions();
+        PanelLink.log("AA 红心复查 enabled="+heart.isEnabled()+" state="+heart.getContentDescription());
+    }
+    private final Runnable expireRating=this::refresh;
     private MediaController controller;
     private GearheadHook.Snapshot snapshot = new GearheadHook.Snapshot();
     private List<LyricParser.Line> lines = Collections.emptyList();
@@ -84,7 +98,13 @@ final class LyricsOverlayView extends LinearLayout {
     private final MediaController.Callback events = new MediaController.Callback() {
         @Override public void onMetadataChanged(MediaMetadata m) { refresh(); }
         @Override public void onPlaybackStateChanged(PlaybackState p) { refresh(); }
-        @Override public void onSessionDestroyed() { bind(Collections.emptyList()); }
+        @Override public void onSessionDestroyed() {
+            if(!isAttachedToWindow())return;
+            controller=null;
+            retries=0;
+            PanelLink.log("AA 网易云会话已销毁，重新查找");
+            readSessions();
+        }
     };
     private final MediaSessionManager.OnActiveSessionsChangedListener sessions=this::bind;
 
@@ -306,12 +326,9 @@ final class LyricsOverlayView extends LinearLayout {
         displayed=Integer.MIN_VALUE;
         updateMode();
         GearheadHook.attach(this);
-        try {
-            ComponentName listener=new ComponentName(Protocol.GEARHEAD_PACKAGE,
-                    "com.google.android.gearhead.notifications.SharedNotificationListenerManager$ListenerService");
-            manager.addOnActiveSessionsChangedListener(sessions,listener,new Handler(Looper.getMainLooper()));
-            bind(manager.getActiveSessions(listener));
-        } catch(RuntimeException error){PanelLink.log("NeteaseAA: controller unavailable "+error);}
+        lastReconnect=SystemClock.elapsedRealtime();
+        retries=0;
+        readSessions();
         PanelLink.log("NeteaseAA: mounted "+(lyrics?"lyrics":"cover"));
     }
 
@@ -320,24 +337,69 @@ final class LyricsOverlayView extends LinearLayout {
         GearheadHook.detach(this);
         if(--attached==0) main.postDelayed(reset,30000);
         removeCallbacks(clock);
+        main.removeCallbacks(retrySession);retryPending=false;
+        removeCallbacks(verifyHeart);
+        removeCallbacks(expireRating);
+        visible=false;
         if(controller!=null) controller.unregisterCallback(events);
         controller=null;
         try {manager.removeOnActiveSessionsChangedListener(sessions);}catch(RuntimeException ignored){}
+        listening=false;
         super.onDetachedFromWindow();
     }
 
+    @Override public void onVisibilityAggregated(boolean shown){
+        super.onVisibilityAggregated(shown);
+        if(preview || !isAttachedToWindow() || visible==shown)return;
+        visible=shown;
+        if(!shown){
+            main.removeCallbacks(retrySession);retryPending=false;
+            removeCallbacks(clock);
+            return;
+        }
+        long now=SystemClock.elapsedRealtime();
+        if(now-lastReconnect>1000){
+            lastReconnect=now;
+            style(PanelLink.style);
+            GearheadHook.reconnect(this);
+            PanelLink.log("AA 卡片重新可见，恢复主题和会话");
+        }
+        retries=0;
+        readSessions();
+    }
+
+    private void readSessions(){
+        if(preview || !isAttachedToWindow())return;
+        if(!listening)try{
+            manager.addOnActiveSessionsChangedListener(sessions,listener,main);
+            listening=true;
+        }catch(RuntimeException ignored){}
+        try{bind(manager.getActiveSessions(listener));}
+        catch(RuntimeException e){
+            PanelLink.log("AA 无法读取会话 "+e.getClass().getSimpleName());
+            refresh();
+        }
+    }
+
     private void bind(List<MediaController> active){
+        if(!isAttachedToWindow())return;
         MediaController choice=null;
+        int best=-1;
         if(active!=null) for(MediaController c:active){
             if(!Protocol.NETEASE_PACKAGE.equals(c.getPackageName())) continue;
             PlaybackState state=c.getPlaybackState();
             if(state==null || state.getState()==PlaybackState.STATE_NONE) continue;
-            if(choice==null) choice=c;
-            if(state.getState()==PlaybackState.STATE_PLAYING) {choice=c;break;}
+            int score=HeartState.priority(state.getState()==PlaybackState.STATE_PLAYING,
+                    state.getState()==PlaybackState.STATE_PAUSED,star(state)!=null);
+            if(score>best){choice=c;best=score;}
+        }
+        if(controller!=null && choice!=null && controller.getSessionToken().equals(choice.getSessionToken())){
+            refresh();
+            return;
         }
         if(controller!=null) controller.unregisterCallback(events);
         controller=choice;
-        if(controller!=null) controller.registerCallback(events,new Handler(Looper.getMainLooper()));
+        if(controller!=null) controller.registerCallback(events,main);
         refresh();
     }
 
@@ -358,7 +420,15 @@ final class LyricsOverlayView extends LinearLayout {
             case 2: controls.skipToNext(); break;
             case 3:
                 PlaybackState.CustomAction button=star(state);
-                if(button!=null) controls.sendCustomAction(button,button.getExtras());
+                long now=SystemClock.elapsedRealtime();
+                if(button==null || now<nextHeartTap)return;
+                nextHeartTap=now+1000;
+                try{
+                    controls.sendCustomAction(button,button.getExtras());
+                    PanelLink.log("AA 红心已发送，等待网易云回报");
+                }catch(RuntimeException e){PanelLink.log("AA 红心发送异常 "+e.getClass().getSimpleName());}
+                removeCallbacks(verifyHeart);
+                postDelayed(verifyHeart,1200);
                 break;
         }
     }
@@ -398,13 +468,39 @@ final class LyricsOverlayView extends LinearLayout {
         play.setEnabled(p!=null);
         previous.setEnabled(p!=null && (p.getActions()&PlaybackState.ACTION_SKIP_TO_PREVIOUS)!=0);
         next.setEnabled(p!=null && (p.getActions()&PlaybackState.ACTION_SKIP_TO_NEXT)!=0);
-        heart.setEnabled(star(p)!=null);
+        boolean missing=star(p)==null;
+        heart.setEnabled(!missing);
+        if(!preview && isAttachedToWindow()){
+            if(missingStar!=missing){
+                missingStar=missing;
+                PanelLink.log("AA 红心动作="+!missing+" 会话="+(controller!=null));
+            }
+            if(!missing){
+                retries=0;
+                main.removeCallbacks(retrySession);retryPending=false;
+            }else if(visible && retries<3 && !retryPending){
+                retryPending=true;
+                main.postDelayed(retrySession,600L<<retries++);
+            }
+        }
         Rating rating=m==null?null:m.getRating(MediaMetadata.METADATA_KEY_USER_RATING);
-        boolean liked=rating!=null && rating.hasHeart();
+        Boolean rated=rating!=null && rating.isRated() && rating.getRatingStyle()==Rating.RATING_HEART
+                ?rating.hasHeart():null;
+        String id=m==null?null:m.getString(MediaMetadata.METADATA_KEY_MEDIA_ID);
+        String track=TextUtils.isEmpty(id)?snapshot.mediaId:id;
+        String name=m==null?null:m.getString(MediaMetadata.METADATA_KEY_TITLE);
+        if(!track.isEmpty())track+=":"+(TextUtils.isEmpty(name)?snapshot.title:name);
+        Boolean known=heartState.update(track,rated,SystemClock.elapsedRealtime());
+        if(rated!=null || known==null)removeCallbacks(expireRating);
+        else{
+            removeCallbacks(expireRating);
+            postDelayed(expireRating,heartState.remaining(SystemClock.elapsedRealtime()));
+        }
+        boolean liked=Boolean.TRUE.equals(known);
         heart.setSelected(liked);
         heart.invalidate();
-        heart.setTextColor(liked?0xffff6174:Color.WHITE);
-        heart.setContentDescription(liked?"取消红心":"红心");
+        heart.setTextColor(liked?0xffff6174:known==null&&!preview?0xffaba9b9:Color.WHITE);
+        heart.setContentDescription(liked?"取消红心":known==null&&!preview?"红心状态未知":"红心");
         for(Button b:new Button[]{play,previous,next,heart}) b.setAlpha(preview||b.isEnabled()?1f:.36f);
         String song=m==null?null:m.getString(MediaMetadata.METADATA_KEY_TITLE);
         String singer=m==null?null:m.getString(MediaMetadata.METADATA_KEY_ARTIST);

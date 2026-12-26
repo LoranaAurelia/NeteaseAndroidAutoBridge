@@ -45,6 +45,17 @@ public final class CardChecks {
         check(mode.showLyrics(false));
         mode.reset();
         check(!mode.showLyrics(true));
-        System.out.println("Lyric and card mode checks passed");
+        HeartState heart=new HeartState();
+        check(heart.update("a",null,0)==null);
+        check(heart.update("a",true,10));
+        check(heart.update("a",null,1000));
+        check(heart.update("a",null,5010)==null);
+        check(!heart.update("a",false,5100));
+        check(heart.update("b",null,5200)==null);
+        check(heart.update("",true,5300));
+        check(heart.update("",null,5301)==null);
+        check(HeartState.priority(true,false,false)>HeartState.priority(false,true,true));
+        check(HeartState.priority(true,false,true)>HeartState.priority(true,false,false));
+        System.out.println("Lyric, card mode and heart checks passed");
     }
 }

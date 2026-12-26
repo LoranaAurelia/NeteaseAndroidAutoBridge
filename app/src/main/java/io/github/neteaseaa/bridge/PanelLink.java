@@ -10,7 +10,10 @@ public final class PanelLink extends BroadcastReceiver {
     private static final String CACHE="neteaseaa_appearance";
     private static final int STYLE_MASK=2047;
     private static final android.os.Handler main=new android.os.Handler(android.os.Looper.getMainLooper());
-    private static final Runnable retry=()->sendReport(PanelLink.host,"mounted");
+    private static final Runnable retry=()->{
+        log("AA 主题同步未确认，重新请求");
+        sendReport(PanelLink.host,"mounted");
+    };
     static volatile int style;
     private static volatile Context host;
     private static volatile boolean logging;
@@ -43,12 +46,17 @@ public final class PanelLink extends BroadcastReceiver {
                 if(!Protocol.BRIDGE_PACKAGE.equals(getSentFromPackage()))return;
                 logging=i.getBooleanExtra("log",false);
                 if(aa && i.hasExtra("style")){
+                    boolean reconnect=main.hasCallbacks(retry);
                     main.removeCallbacks(retry);
                     int next=i.getIntExtra("style",0)&STYLE_MASK;
-                    if(next!=style){
+                    boolean changed=next!=style;
+                    if(changed){
                         style=next;
                         c.getSharedPreferences(CACHE,0).edit().putInt("style",style).apply();
-                        GearheadHook.style(style);
+                    }
+                    if(changed || reconnect || i.getBooleanExtra("query",false)){
+                        GearheadHook.style(next);
+                        log("AA 主题已同步 style="+next);
                     }
                 }
                 if(i.getBooleanExtra("query",false)){

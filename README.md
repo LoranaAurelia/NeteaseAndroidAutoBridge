@@ -29,6 +29,8 @@
 
 “播放卡片”中的“自动切换歌词与封面”默认关闭。开启后，等待歌词、没有可解析的时间轴或仅有常见纯音乐占位文字时显示封面，收到有效歌词后切到歌词页。手动切页会保留到下一首。已有歌词的前奏和间奏不会反复切页。关闭开关后恢复手动模式。Android Auto 投屏进程会在本地缓存最近同步的外观和切换选项，重新挂载卡片时再向模块同步。
 
+卡片重新可见时会重新读取网易云会话。红心为红色实心表示已收藏，白色空心表示未收藏。状态暂缺时最多保留同曲上次结果 5 秒，随后显示灰色空心。按钮整体变暗表示当前会话未提供红心动作。点击后只复查状态，不会自动重发收藏操作。遇到异常，可提前开启诊断日志，停车后查看“AA 红心”和“AA 主题”记录。
+
 ## 已知限制与数据处理
 
 - **AA 和网易云的适配相互独立。** AA 侧通过两个媒体 TestTag、构造参数、字段访问及 AndroidView 签名定位内部 Compose 类，仍依赖部分字节码模式和 LiveData 访问方法。首次扫描异步执行，若首屏出现较早可能需要重新连接。AA 缓存与网易云缓存各自独立。网易云侧按 base APK 路径和修改时间缓存 DEX 识别结果。首次安装或 APK 变化后后台扫描，常规启动直接使用缓存。方法改名或结构变化仍可能失配。失败结果也会缓存，避免反复扫描。
@@ -50,7 +52,7 @@ Windows 用 `gradlew.bat`。输出位于 `app/build/outputs/apk/`。Release 构�
 [Build](.github/workflows/build.yml) 在分支推送、PR 或手动运行时执行歌词检查、构建并上传 Debug 和未签名 Release APK。CI 临时调试签名可能随运行变化，不能保证覆盖安装。DEX 测试只在本地运行，需自行提供合法取得的 APK。
 
 ```sh
-javac -encoding UTF-8 -d build/checks app/src/main/java/io/github/neteaseaa/bridge/{CardMode,LyricParser,CloudDex,AutoDex}.java tests/*.java
+javac -encoding UTF-8 -d build/checks app/src/main/java/io/github/neteaseaa/bridge/{CardMode,HeartState,LyricParser,CloudDex,AutoDex}.java tests/*.java
 java -cp build/checks io.github.neteaseaa.bridge.CardChecks
 java -cp build/checks io.github.neteaseaa.bridge.DexChecks /path/to/cloudmusic.apk
 java -cp build/checks io.github.neteaseaa.bridge.AutoChecks /path/to/gearhead/base.apk
